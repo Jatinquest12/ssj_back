@@ -48,18 +48,35 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const url = config.get<string>('DATABASE_URL')?.trim();
-        const isProd = config.get<string>('NODE_ENV') === 'production';
+        // Prefer process.env — Render injects env vars there at runtime.
+        const url = (
+          process.env.DATABASE_URL ??
+          config.get<string>('DATABASE_URL') ??
+          ''
+        ).trim();
+        const isProd =
+          (process.env.NODE_ENV ?? config.get<string>('NODE_ENV')) ===
+          'production';
+
+        let dbHost = '(missing)';
+        try {
+          if (url) dbHost = new URL(url).hostname || '(empty host)';
+        } catch {
+          dbHost = '(invalid URL)';
+        }
+        console.log(
+          `[db] booting with host=${dbHost} envSet=${Boolean(process.env.DATABASE_URL)}`,
+        );
 
         if (!url) {
           throw new Error(
-            'DATABASE_URL is missing. On Render, set Environment → DATABASE_URL to your Neon connection string.',
+            'DATABASE_URL is missing. On Render, set Environment → DATABASE_URL to your Neon connection string, then Manual Deploy.',
           );
         }
 
         if (isProd && /127\.0\.0\.1|localhost/i.test(url)) {
           throw new Error(
-            'DATABASE_URL points to localhost. Use your Neon URL on Render (ep-....neon.tech).',
+            `DATABASE_URL points to localhost (${dbHost}). Use your Neon URL on Render (ep-....neon.tech).`,
           );
         }
 
