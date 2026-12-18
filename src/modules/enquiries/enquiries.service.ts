@@ -75,28 +75,53 @@ export class EnquiriesService {
     );
 
     const settings = await this.settingsService.getOrCreate();
-    // Do not block the HTTP response on SMTP — Render/Gmail can hang for minutes.
-    void this.mailService
-      .sendEnquiryNotification(
-        {
-          name: saved.name,
-          company: saved.company,
-          country: saved.country,
-          email: saved.email,
-          phone: saved.phone,
-          productName: saved.productNameSnapshot,
-          quantity: saved.quantity,
-          message: saved.message,
-        },
+    const mailPayload = {
+      name: saved.name,
+      company: saved.company,
+      country: saved.country,
+      email: saved.email,
+      phone: saved.phone,
+      productName: saved.productNameSnapshot,
+      quantity: saved.quantity,
+      message: saved.message,
+    };
+
+    // Do not block the HTTP response on SMTP / WhatsApp — can hang on Render.
+    void Promise.allSettled([
+      this.mailService.sendEnquiryNotification(
+        mailPayload,
         settings.email,
-      )
-      .catch(() => undefined);
+        settings.whatsappNumber,
+      ),
+      this.mailService.sendEnquiryThankYou(mailPayload),
+      this.mailService.sendWhatsappTeamNotify(
+        mailPayload,
+        settings.whatsappNumber,
+      ),
+    ]);
+
+    const waDigits = (settings.whatsappNumber ?? '919737440009').replace(
+      /\D/g,
+      '',
+    );
+    const waText = [
+      `Hello SSJ GLOBAL LLP, I just submitted a trade enquiry.`,
+      `Name: ${saved.name}`,
+      `Company: ${saved.company}`,
+      `Country: ${saved.country}`,
+      `Email: ${saved.email}`,
+      `Phone: ${saved.phone}`,
+      `Product: ${saved.productNameSnapshot ?? 'General'}`,
+      `Quantity: ${saved.quantity}`,
+      `Details: ${saved.message}`,
+    ].join('\n');
 
     return {
       accepted: true,
       id: saved.id,
       message:
         'Thank you. Your trade enquiry has been recorded and our team will respond shortly.',
+      whatsappUrl: `https://wa.me/${waDigits}?text=${encodeURIComponent(waText)}`,
     };
   }
 
