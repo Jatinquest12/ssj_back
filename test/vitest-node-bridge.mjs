@@ -1,0 +1,9 @@
+const runner = globalThis.__SSJ_VITEST_RUNNER__;
+export const describe = runner.describe;
+export const beforeAll = runner.beforeAll;
+export const afterAll = runner.afterAll;
+export const beforeEach = runner.beforeEach;
+export const afterEach = runner.afterEach;
+export const it = runner.it;
+export const expect = runner.expect;
+export const vi = runner.vi;
