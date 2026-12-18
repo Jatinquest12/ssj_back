@@ -18,3 +18,15 @@ export class RefreshTokenDto {
   @MinLength(10)
   refreshToken: string;
 }
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(6)
+  currentPassword: string;
+
+  @ApiProperty({ example: 'NewSecurePass@2026!' })
+  @IsString()
+  @MinLength(8)
+  newPassword: string;
+}

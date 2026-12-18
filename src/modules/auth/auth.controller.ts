@@ -6,7 +6,11 @@ import { CurrentUser } from '../../common/decorators/current-user.decorator.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import type { AuthUser } from '../../common/types/auth-user.type.js';
 import { AuthService } from './auth.service.js';
-import { LoginDto, RefreshTokenDto } from './dto/auth.dto.js';
+import {
+  ChangePasswordDto,
+  LoginDto,
+  RefreshTokenDto,
+} from './dto/auth.dto.js';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -34,6 +38,21 @@ export class AuthController {
   @ApiOperation({ summary: 'Revoke refresh token for current session' })
   logout(@CurrentUser() user: AuthUser) {
     return this.authService.logout(user.id);
+  }
+
+  @Post('change-password')
+  @ApiBearerAuth()
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
+  @ApiOperation({ summary: 'Change password for the logged-in user' })
+  changePassword(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(
+      user.id,
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 
   @Get('me')

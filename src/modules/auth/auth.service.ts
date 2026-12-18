@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -103,6 +104,49 @@ export class AuthService {
   async logout(userId: string) {
     await this.userRepo.update({ id: userId }, { refreshTokenHash: null });
     return { loggedOut: true };
+  }
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ) {
+    const user = await this.userRepo.findOne({ where: { id: userId } });
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Account not found or inactive');
+    }
+
+    const valid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!valid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        'New password must be different from the current password',
+      );
+    }
+
+    if (newPassword.trim().length < 8) {
+      throw new BadRequestException(
+        'New password must be at least 8 characters',
+      );
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 12);
+    // Force re-login on other sessions
+    user.refreshTokenHash = null;
+    await this.userRepo.save(user);
+
+    await this.auditService.record({
+      actorId: user.id,
+      actorEmail: user.email,
+      action: 'AUTH_CHANGE_PASSWORD',
+      entityType: 'USER',
+      entityId: user.id,
+    });
+
+    return { changed: true };
   }
 
   private async issueTokens(user: UserEntity) {
