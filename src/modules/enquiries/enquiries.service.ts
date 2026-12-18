@@ -75,20 +75,22 @@ export class EnquiriesService {
     );
 
     const settings = await this.settingsService.getOrCreate();
-    // Fire email notification asynchronously (does not fail DB save if SMTP unconfigured)
-    await this.mailService.sendEnquiryNotification(
-      {
-        name: saved.name,
-        company: saved.company,
-        country: saved.country,
-        email: saved.email,
-        phone: saved.phone,
-        productName: saved.productNameSnapshot,
-        quantity: saved.quantity,
-        message: saved.message,
-      },
-      settings.email,
-    );
+    // Do not block the HTTP response on SMTP — Render/Gmail can hang for minutes.
+    void this.mailService
+      .sendEnquiryNotification(
+        {
+          name: saved.name,
+          company: saved.company,
+          country: saved.country,
+          email: saved.email,
+          phone: saved.phone,
+          productName: saved.productNameSnapshot,
+          quantity: saved.quantity,
+          message: saved.message,
+        },
+        settings.email,
+      )
+      .catch(() => undefined);
 
     return {
       accepted: true,

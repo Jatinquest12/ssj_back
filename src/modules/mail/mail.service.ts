@@ -20,19 +20,26 @@ export class MailService {
 
   constructor(private readonly configService: ConfigService) {
     const host = this.configService.get<string>('SMTP_HOST');
-    if (host && host.trim().length > 0) {
+    const user = this.configService.get<string>('SMTP_USER');
+    const pass = this.configService.get<string>('SMTP_PASS');
+    if (host && host.trim().length > 0 && user && pass) {
       const port = Number(this.configService.get<string>('SMTP_PORT') ?? 587);
       const secure =
         this.configService.get<string>('SMTP_SECURE') === 'true';
-      const user = this.configService.get<string>('SMTP_USER');
-      const pass = this.configService.get<string>('SMTP_PASS');
 
       this.transporter = nodemailer.createTransport({
         host,
         port,
         secure,
-        auth: user ? { user, pass } : undefined,
+        auth: { user, pass },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
       });
+    } else if (host) {
+      this.logger.warn(
+        'SMTP_HOST is set but SMTP_USER/SMTP_PASS are missing; enquiry emails disabled.',
+      );
     }
   }
 
