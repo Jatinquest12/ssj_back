@@ -45,12 +45,13 @@ export class MailService {
   }
 
   private fromAddress(): string {
-    return (
+    const raw =
       this.configService.get<string>('SMTP_FROM') ??
       this.configService.get<string>('MAIL_FROM') ??
       this.configService.get<string>('SMTP_USER') ??
-      'noreply@ssjglobal.co.in'
-    );
+      'ssjglobal.llp@gmail.com';
+    // Strip wrapping quotes from .env values like "Name <email>"
+    return raw.trim().replace(/^["']|["']$/g, '');
   }
 
   private formatEnquiryLines(payload: EnquiryEmailPayload): string[] {
@@ -103,6 +104,7 @@ export class MailService {
           `Reply to customer on WhatsApp: https://wa.me/${(payload.phone ?? '').replace(/\D/g, '')}`,
         ].join('\n'),
       });
+      this.logger.log(`Team enquiry email sent to ${to}`);
       return true;
     } catch (err) {
       this.logger.warn(
@@ -114,8 +116,8 @@ export class MailService {
 
   async sendEnquiryThankYou(payload: EnquiryEmailPayload): Promise<boolean> {
     if (!this.transporter) {
-      this.logger.log(
-        `SMTP not configured; skipped thank-you email to ${payload.email}.`,
+      this.logger.warn(
+        `SMTP not configured on this server; skipped thank-you email to ${payload.email}. Set SMTP_HOST, SMTP_USER, SMTP_PASS on Render.`,
       );
       return false;
     }
@@ -124,6 +126,7 @@ export class MailService {
       await this.transporter.sendMail({
         from: this.fromAddress(),
         to: payload.email,
+        replyTo: 'ssjglobal.llp@gmail.com',
         subject: 'Thank you for your enquiry — SSJ GLOBAL LLP',
         text: [
           `Dear ${payload.name},`,
@@ -144,10 +147,11 @@ export class MailService {
           `+91 9737440009`,
         ].join('\n'),
       });
+      this.logger.log(`Thank-you email sent to ${payload.email}`);
       return true;
     } catch (err) {
       this.logger.warn(
-        `Failed to send thank-you email: ${(err as Error).message}`,
+        `Failed to send thank-you email to ${payload.email}: ${(err as Error).message}`,
       );
       return false;
     }
