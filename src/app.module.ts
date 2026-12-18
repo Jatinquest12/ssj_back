@@ -48,13 +48,25 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       imports: [ConfigModule],
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const url =
-          config.get<string>('DATABASE_URL') ??
-          'postgresql://postgres:postgres@127.0.0.1:5433/ssj_db?schema=public';
+        const url = config.get<string>('DATABASE_URL')?.trim();
+        const isProd = config.get<string>('NODE_ENV') === 'production';
+
+        if (!url) {
+          throw new Error(
+            'DATABASE_URL is missing. On Render, set Environment → DATABASE_URL to your Neon connection string.',
+          );
+        }
+
+        if (isProd && /127\.0\.0\.1|localhost/i.test(url)) {
+          throw new Error(
+            'DATABASE_URL points to localhost. Use your Neon URL on Render (ep-....neon.tech).',
+          );
+        }
+
         const needsSsl =
           /neon\.tech/i.test(url) ||
           /sslmode=require/i.test(url) ||
-          config.get<string>('NODE_ENV') === 'production';
+          isProd;
 
         return {
           type: 'postgres' as const,
