@@ -23,13 +23,20 @@ function loadEnvIfPresent() {
 
 loadEnvIfPresent();
 
+const databaseUrl =
+  process.env.DATABASE_URL ??
+  'postgresql://postgres:postgres@127.0.0.1:5433/ssj_db?schema=public';
+const needsSsl =
+  /neon\.tech/i.test(databaseUrl) ||
+  /sslmode=require/i.test(databaseUrl) ||
+  process.env.NODE_ENV === 'production';
+
 export const AppDataSource = new DataSource({
   type: 'postgres',
-  url:
-    process.env.DATABASE_URL ??
-    'postgresql://postgres:postgres@127.0.0.1:5433/ssj_db?schema=public',
+  url: databaseUrl,
   entities: ALL_ENTITIES,
   migrations: [resolve(import.meta.dirname, 'migrations/*.js')],
   synchronize: false,
+  ssl: needsSsl ? { rejectUnauthorized: false } : false,
   logging: process.env.NODE_ENV === 'development' ? ['error', 'warn'] : ['error'],
 });

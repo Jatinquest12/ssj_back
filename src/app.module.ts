@@ -47,14 +47,23 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TypeOrmModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        url:
+      useFactory: (config: ConfigService) => {
+        const url =
           config.get<string>('DATABASE_URL') ??
-          'postgresql://postgres:postgres@127.0.0.1:5433/ssj_db?schema=public',
-        entities: ALL_ENTITIES,
-        synchronize: false,
-      }),
+          'postgresql://postgres:postgres@127.0.0.1:5433/ssj_db?schema=public';
+        const needsSsl =
+          /neon\.tech/i.test(url) ||
+          /sslmode=require/i.test(url) ||
+          config.get<string>('NODE_ENV') === 'production';
+
+        return {
+          type: 'postgres' as const,
+          url,
+          entities: ALL_ENTITIES,
+          synchronize: false,
+          ssl: needsSsl ? { rejectUnauthorized: false } : false,
+        };
+      },
     }),
     ThrottlerModule.forRoot([
       {
